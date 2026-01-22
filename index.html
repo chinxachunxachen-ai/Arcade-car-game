@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>GTA 1 Like</title>
+<style>
+body{margin:0;background:#000}
+canvas{display:block;margin:auto;background:#1b1b1b}
+#hud{
+ position:fixed;top:10px;left:10px;
+ color:#0f0;font-family:monospace
+}
+</style>
+</head>
+<body>
+
+<canvas id="game" width="400" height="400"></canvas>
+<div id="hud">
+ <div id="score">Score: 0</div>
+ <div id="coins">Moedas: 0</div>
+</div>
+
+<script>
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+
+let cam={x:0,y:0};
+let score=0;
+
+let save=JSON.parse(localStorage.getItem("gtaSave"))||{coins:0};
+
+const player={
+ x:0,y:0,
+ angle:0,
+ speed:0,
+ maxSpeed:3
+};
+
+let coins=[];
+let cars=[];
+
+/* ===== MAP ===== */
+function road(x,y){
+ return Math.floor(x/80)%2==0 || Math.floor(y/80)%2==0;
+}
+
+/* ===== SPAWN ===== */
+function spawn(){
+ coins.push({
+  x:player.x+Math.random()*600-300,
+  y:player.y+Math.random()*600-300
+ });
+ cars.push({
+  x:player.x+Math.random()*600-300,
+  y:player.y+Math.random()*600-300,
+  angle:Math.random()*Math.PI*2
+ });
+}
+setInterval(spawn,800);
+
+/* ===== CONTROLS ===== */
+document.addEventListener("keydown",e=>{
+ if(e.key=="ArrowUp"||e.key=="w")player.speed=player.maxSpeed;
+ if(e.key=="ArrowDown"||e.key=="s")player.speed=-player.maxSpeed/2;
+ if(e.key=="ArrowLeft"||e.key=="a")player.angle-=0.1;
+ if(e.key=="ArrowRight"||e.key=="d")player.angle+=0.1;
+});
+document.addEventListener("keyup",()=>player.speed=0);
+
+c.addEventListener("touchstart",e=>{
+ let x=e.touches[0].clientX;
+ player.angle += x<c.width/2?-0.15:0.15;
+ player.speed=player.maxSpeed;
+});
+c.addEventListener("touchend",()=>player.speed=0);
+
+/* ===== DRAW ===== */
+function drawMap(){
+ for(let x=-400;x<800;x+=40){
+  for(let y=-400;y<800;y+=40){
+   let wx=x+cam.x, wy=y+cam.y;
+   ctx.fillStyle=road(wx,wy)?"#555":"#2a2a2a";
+   ctx.fillRect(x,y,40,40);
+  }
+ }
+}
+
+function drawCar(x,y,color){
+ ctx.save();
+ ctx.translate(x-cam.x,y-cam.y);
+ ctx.rotate(player.angle);
+ ctx.fillStyle=color;
+ ctx.fillRect(-8,-12,16,24);
+ ctx.restore();
+}
+
+/* ===== LOOP ===== */
+function loop(){
+ ctx.clearRect(0,0,400,400);
+
+ player.x+=Math.cos(player.angle)*player.speed;
+ player.y+=Math.sin(player.angle)*player.speed;
+
+ cam.x=player.x-200;
+ cam.y=player.y-200;
+
+ drawMap();
+
+ // moedas
+ coins.forEach(m=>{
+  ctx.fillStyle="gold";
+  ctx.beginPath();
+  ctx.arc(m.x-cam.x,m.y-cam.y,5,0,7);
+  ctx.fill();
+  if(Math.hypot(player.x-m.x,player.y-m.y)<12){
+   save.coins++;
+   score+=10;
+   m.dead=true;
+  }
+ });
+
+ // carros inimigos
+ cars.forEach(v=>{
+  v.x+=Math.cos(v.angle)*1.5;
+  v.y+=Math.sin(v.angle)*1.5;
+  ctx.fillStyle="#900";
+  ctx.fillRect(v.x-cam.x-8,v.y-cam.y-12,16,24);
+  if(Math.hypot(player.x-v.x,player.y-v.y)<14){
+   alert("GAME OVER");
+   score=0;
+   player.x=player.y=0;
+   coins=[]; cars=[];
+  }
+ });
+
+ coins=coins.filter(m=>!m.dead);
+
+ drawCar(player.x,player.y,"#0ff");
+
+ document.getElementById("score").innerText="Score: "+score;
+ document.getElementById("coins").innerText="Moedas: "+save.coins;
+ localStorage.setItem("gtaSave",JSON.stringify(save));
+
+ requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
